@@ -5,7 +5,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
-- `scripts/demo.py`, which runs the app without an API key.
+- A built-in sample debate that runs without an API key or a connected model.
 - Support for OpenAI, Anthropic, OpenCode Zen, and custom OpenAI-compatible providers.
 - A home page at `/`. The console moved to `/console`.
 - A redesigned console: run history, a stop button, panelist focus, example questions,

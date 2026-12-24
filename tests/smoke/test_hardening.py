@@ -9,19 +9,19 @@ from __future__ import annotations
 
 import re
 import sys
-from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from council import config, providers
+from council import config, providers, sample
 from council.agents.factchecker import build_factcheck_toolset
+from council.app import CouncilApp
 from council.orchestration import deliberation as delib
 from council.schemas.claim import Claim
 from council.tools.factcheck_mcp import wikipedia
 from council.web import server as webserver
-from tests import _fakes
+from tests import _fakes, _scripted_provider
 
 QUESTION = "Should a mid-size city ban gas leaf blowers by 2030?"
 
@@ -217,17 +217,39 @@ def test_element_ids_are_unique(web_client, page):
     assert len(ids) == len(set(ids))
 
 
+# ---------- the built-in sample ----------
+
+def test_sample_runs_without_a_model_and_leaves_no_context(clean_env, monkeypatch):
+    def get_article_summary(title: str) -> dict:
+        """Fetch an article summary."""
+        return {"title": title, "url": f"https://en.wikipedia.org/wiki/{title.replace(' ', '_')}", "extract": "..."}
+
+    monkeypatch.setattr(sample, "THINKING_S", 0)
+    monkeypatch.setattr(delib, "resolve_factcheck_toolset", lambda: get_article_summary)
+    app = CouncilApp()
+    client = TestClient(webserver.create_app(app=app))
+
+    params = {"question": "ignored", "session_id": "mine", "sample": True}
+    body = client.get("/api/deliberate/stream", params=params).text
+    assert '"provider": "sample"' in body and "event: verdict" in body
+    assert body.count("event: turn") == 6
+    assert body.count('"status": "supported"') == 2  # both claims went through the tool
+    assert "ignored" not in body
+    assert "mine" not in app._live_sessions
+    assert providers.resolve_effective() is None
+
+    del params["sample"]
+    assert '"unconfigured"' in client.get("/api/deliberate/stream", params=params).text
+
+
 # ---------- the LiteLLM + tool-calling path ----------
 
-async def test_demo_model_drives_a_real_tool_call(app, monkeypatch):
+async def test_litellm_drives_a_real_tool_call(app):
     """End to end over loopback HTTP: LiteLLM, tool calls, and cited claims.
 
     Scripted in-process models never touch LiteLLM, so an incompatible
     litellm/mcp pair passes every other test and only breaks fact-checking.
     """
-    monkeypatch.syspath_prepend(str(Path(__file__).parents[2] / "scripts"))
-    import demo
-
     looked_up = []
 
     def get_article_summary(title: str) -> dict:
@@ -235,11 +257,10 @@ async def test_demo_model_drives_a_real_tool_call(app, monkeypatch):
         looked_up.append(title)
         return {"title": title, "url": f"https://en.wikipedia.org/wiki/{title.replace(' ', '_')}", "extract": "..."}
 
-    monkeypatch.setattr(demo, "THINKING_S", 0)
-    demo.start_scripted_model()
+    _scripted_provider.start_scripted_model()
     session = await app.create_session()
     events = [e async for e in delib.run_deliberation(
-        app, session, demo.QUESTION, 2, 3, toolset=get_article_summary)]
+        app, session, sample.QUESTION, 2, 3, toolset=get_article_summary)]
 
     assert looked_up == ["Leaf blower", "Health effects from noise"]
     assert [e.kind for e in events].count("turn") == 6

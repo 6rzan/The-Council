@@ -18,23 +18,23 @@ level, and the dissenting views.
 
 ## Try it in two minutes
 
-No API key needed. The demo runs the real app with a scripted model, so you can see
-the whole flow for free:
+No API key needed. The app includes a sample debate, so you can see the whole flow
+for free:
 
 ```bash
 git clone https://github.com/6rzan/The-Council.git
 cd The-Council
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -e .
-python scripts/demo.py
+council
 ```
 
-Choose **Try the system** on the page that opens.
+This opens `http://127.0.0.1:8400`. Choose **Try the system**, then **Run the sample**.
 
-![A demo run: the panel assembles, debates for two rounds, and delivers a fact-checked verdict](docs/media/demo.gif)
+![The sample debate: the panel assembles, debates for two rounds, and delivers a fact-checked verdict](docs/media/demo.gif)
 
-<sub>Recorded from `scripts/demo.py`. The model's text is scripted. The interface,
-orchestration, and Wikipedia lookups are real.</sub>
+<sub>The sample's debate text is scripted. The interface, orchestration, and Wikipedia
+lookups are real. Your own questions need a model.</sub>
 
 ## The problem
 
@@ -101,7 +101,7 @@ See [docs/architecture.md](docs/architecture.md) for the module map and design d
 <details>
 <summary><b>See a complete verdict</b></summary>
 <br>
-<img src="docs/media/verdict.png" alt="The console after a demo run: the verdict, three fact-checks, the panel, and both debate rounds" width="760">
+<img src="docs/media/verdict.png" alt="The console after the sample debate: the verdict, three fact-checks, the panel, and both debate rounds" width="760">
 </details>
 
 ## The console
@@ -119,12 +119,7 @@ See [docs/architecture.md](docs/architecture.md) for the module map and design d
 
 ## Use it with a real model
 
-```bash
-council
-```
-
-This opens `http://127.0.0.1:8400`. Choose **Try the system**, open **Settings**, pick a
-provider, and paste your key. Google AI Studio offers a
+In the console, open **Settings**, pick a provider, and paste your key. Google AI Studio offers a
 [free Gemini key](https://aistudio.google.com/apikey).
 
 To set it once, copy `config/.env.example` to `.env`:
@@ -185,7 +180,7 @@ ruff check .
 |---|---|
 | `src/council/` | The application: agents, orchestration, guardrails, MCP server, web UI |
 | `tests/` | Unit, smoke, and end-to-end tests |
-| `scripts/` | Keyless demo, single-agent runner, secret scan |
+| `scripts/` | Single-agent runner, secret scan |
 | `docs/` | [Architecture](docs/architecture.md), [deployment](docs/deploy.md), [capstone writeup](docs/writeup.md) |
 | `specs/` | The specifications the project was built from |
 

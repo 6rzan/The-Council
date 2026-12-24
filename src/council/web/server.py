@@ -26,6 +26,7 @@ from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from council import providers
+from council import sample as sample_debate
 from council.app import CouncilApp
 from council.config import DEFAULT_PANEL, MAX_PANEL, MAX_ROUNDS, MIN_PANEL
 from council.guardrails.input_guard import clamp
@@ -189,14 +190,22 @@ def create_app(
         rounds: int = Query(2, ge=1, le=MAX_ROUNDS),
         panel: int = Query(DEFAULT_PANEL, ge=MIN_PANEL, le=MAX_PANEL),
         session_id: str | None = Query(None),
+        sample: bool = Query(False, description="Run the built-in sample; needs no model"),
     ):
         # Clamp server-side (never trust the page) — FR-009.
         rounds = clamp(rounds, 1, MAX_ROUNDS)
         panel = clamp(panel, MIN_PANEL, MAX_PANEL)
 
-        session = await council_app.get_or_create_session(session_id=session_id)
-        # Bind the active provider ONCE at stream start (research R4, FR-016).
-        binding = providers.bind_run()
+        if sample:
+            # Fixed inputs and a throwaway session, so scripted text never becomes
+            # context for a real follow-up. The connected model is not involved.
+            question, rounds, panel = sample_debate.QUESTION, sample_debate.ROUNDS, len(sample_debate.PANEL)
+            session = await council_app.create_session()
+            binding = providers.RunBinding("sample", "Sample", None, None, None)
+        else:
+            session = await council_app.get_or_create_session(session_id=session_id)
+            # Bind the active provider ONCE at stream start (research R4, FR-016).
+            binding = providers.bind_run()
 
         async def event_stream():
             if binding is None:
@@ -211,7 +220,7 @@ def create_app(
                               "panel": panel, "rounds": rounds})
             yield f"event: run_config\ndata: {cfg}\n\n"
 
-            models = deliberation.resolve_models(binding)
+            models = sample_debate.models() if sample else deliberation.resolve_models(binding)
             terminal = None
             try:
                 async for ev in deliberation.run_deliberation(
@@ -230,7 +239,7 @@ def create_app(
                 yield f"event: error\ndata: {err}\n\n"
                 return
             finally:
-                if providers.bind_run() != binding:  # key changed or forgotten mid-run
+                if not sample and providers.bind_run() != binding:  # key changed or forgotten mid-run
                     providers.drop_cached_clients()
             if terminal is None:
                 # safety net: always emit a terminal event so the page can finish

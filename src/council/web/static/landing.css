@@ -77,7 +77,6 @@ p{margin:0; text-wrap:pretty}
 .final h2{margin-inline:auto}
 .final .lead{margin-inline:auto}
 .final .actions{justify-content:center}
-.final code{display:inline-block; max-width:100%; margin-top:26px; padding:12px 18px; background:var(--surface); border:1px solid var(--line2); border-radius:var(--r-sm); font:14.5px var(--mono); color:var(--muted)}
 footer{border-top:1px solid var(--line); padding:36px 0 44px; color:var(--faint); font-size:14px}
 footer .wrap{display:grid; grid-template-columns:auto 1fr auto; gap:40px; align-items:start}
 footer p{max-width:74ch}
