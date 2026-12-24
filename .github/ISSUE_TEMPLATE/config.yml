@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and ideas
+    url: https://github.com/6rzan/The-Council/discussions
+    about: Ask and discuss here; Issues are for bugs and concrete feature requests.
+  - name: Security problem
+    url: https://github.com/6rzan/The-Council/security/advisories/new
+    about: Report it privately here, never in a public issue.
