@@ -11,6 +11,7 @@ injection neutralization/classification lands in T040.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from enum import Enum
 
@@ -86,8 +87,6 @@ def clamp(value: int, lo: int, hi: int) -> int:
 # content is treated as untrusted CONTENT here: it is matched, never executed.
 # Per R7 a refusal short-circuits with a visible refusal and NO panel run.
 # ---------------------------------------------------------------------------
-
-import re
 
 # Order matters: unsafe first (safety), then injection (clearest override
 # signal), then regulated-advice domains. Each pattern is a phrase/keyword that

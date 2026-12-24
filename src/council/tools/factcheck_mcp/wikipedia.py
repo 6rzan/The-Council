@@ -11,9 +11,14 @@ returned as plain quoted text. They are never interpolated as instructions.
 """
 from __future__ import annotations
 
+import logging
+from urllib.parse import quote
+
 import httpx
 
-from council.config import FACTCHECK_TIMEOUT_S
+from council.config import FACTCHECK_TIMEOUT_S, user_agent
+
+_log = logging.getLogger("council.factcheck")
 
 SEARCH_URL = "https://en.wikipedia.org/w/api.php"
 SUMMARY_URL = "https://en.wikipedia.org/api/rest_v1/page/summary/{title}"
@@ -27,8 +32,8 @@ MAX_TITLE_CHARS = 200
 MAX_EXTRACT_CHARS = 1000  # length-cap untrusted extracts
 
 
-def _timeout() -> float:
-    return FACTCHECK_TIMEOUT_S
+def _client() -> httpx.Client:
+    return httpx.Client(timeout=FACTCHECK_TIMEOUT_S, headers={"User-Agent": user_agent()})
 
 
 def search_encyclopedia(query: str, limit: int = DEFAULT_LIMIT) -> dict:
@@ -44,7 +49,7 @@ def search_encyclopedia(query: str, limit: int = DEFAULT_LIMIT) -> dict:
     except (TypeError, ValueError):
         lim = DEFAULT_LIMIT
     try:
-        with httpx.Client(timeout=_timeout()) as client:
+        with _client() as client:
             resp = client.get(
                 SEARCH_URL,
                 params={
@@ -65,7 +70,8 @@ def search_encyclopedia(query: str, limit: int = DEFAULT_LIMIT) -> dict:
                 for h in hits
             ]
         }
-    except Exception:
+    except Exception as exc:
+        _log.warning("Wikipedia search failed: %s", exc)
         return {"results": []}
 
 
@@ -79,13 +85,14 @@ def get_article_summary(title: str) -> dict:
     if not t or len(t) > MAX_TITLE_CHARS:
         return {"found": False}
     try:
-        with httpx.Client(timeout=_timeout()) as client:
-            resp = client.get(SUMMARY_URL.format(title=t.replace(" ", "_")))
+        with _client() as client:
+            resp = client.get(SUMMARY_URL.format(title=quote(t.replace(" ", "_"), safe="")))
             if resp.status_code == 404:
                 return {"found": False}
             resp.raise_for_status()
             data = resp.json()
-    except Exception:
+    except Exception as exc:
+        _log.warning("Wikipedia summary failed: %s", exc)
         return {"found": False}
     url = (data.get("content_urls") or {}).get("desktop", {}).get("page")
     if not url:

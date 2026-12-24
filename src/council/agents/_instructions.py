@@ -5,13 +5,13 @@ reviewable and version-controlled, never inline string literals.
 """
 from __future__ import annotations
 
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 
 _INSTRUCTIONS_DIR = Path(__file__).resolve().parent / "instructions"
 
 
-@lru_cache(maxsize=None)
+@cache
 def load(name: str) -> str:
     """Load an instruction file by stem, e.g. load('recruiter')."""
     path = _INSTRUCTIONS_DIR / f"{name}.md"

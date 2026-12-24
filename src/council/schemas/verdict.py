@@ -46,7 +46,7 @@ class VerdictBrief(BaseModel):
     dissents: list[Dissent] = Field(default_factory=list)
 
     @model_validator(mode="after")
-    def _no_unsupported_as_fact(self) -> "VerdictBrief":
+    def _no_unsupported_as_fact(self) -> VerdictBrief:
         for c in self.fact_checks:
             if c.status == ClaimStatus.unsupported:
                 raise ValueError(

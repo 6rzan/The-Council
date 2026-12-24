@@ -1,11 +1,13 @@
 """SSE / static-asset contract tests (feature 002, T014, contracts/web-ui-v2.md).
 
 Offline (FastAPI test client). Every configured stream's first event is run_config;
-an unconfigured stream emits exactly one terminal error and closes; the three static
-assets serve 200; the served index.html references only same-origin URLs (no CDN);
+an unconfigured stream emits exactly one terminal error and closes; the pages and
+their assets serve 200 and load only from the same origin (no CDN);
 and the existing 001 SSE vocabulary is still emitted (FR-014).
 """
 from __future__ import annotations
+
+import re
 
 import pytest
 from fastapi.testclient import TestClient
@@ -28,14 +30,18 @@ def clean_client(monkeypatch, tmp_path) -> TestClient:
     return TestClient(webserver.create_app())
 
 
-def test_static_assets_return_200(web_client):
-    for path in ("/", "/static/app.js", "/static/style.css"):
-        assert web_client.get(path).status_code == 200
-
-
-def test_index_references_only_same_origin(web_client):
-    html = web_client.get("/").text
-    assert "http://" not in html and "https://" not in html  # no CDN / external refs
+@pytest.mark.parametrize("page", ["/", "/console"])
+def test_pages_load_only_same_origin_assets(web_client, page):
+    """Outbound links are fine; anything the browser fetches by itself is not."""
+    response = web_client.get(page)
+    assert response.status_code == 200
+    loaded = re.findall(r'<link\b[^>]*\bhref="([^"]+)"', response.text)
+    loaded += re.findall(r'\bsrc="([^"]+)"', response.text)
+    assert loaded
+    for url in loaded:
+        assert url.startswith("/static/"), url
+        assert web_client.get(url).status_code == 200, url
+    assert "default-src 'self'" in response.headers["content-security-policy"]
 
 
 def test_first_event_is_run_config_and_001_vocabulary_intact(web_client):

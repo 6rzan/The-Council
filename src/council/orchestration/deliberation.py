@@ -13,24 +13,32 @@ FR-018 retry-once-then-degrade is implemented in ``recruit_with_fallback``,
 from __future__ import annotations
 
 import json
+import logging
 import time
+from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
-from typing import Any, AsyncIterator
+from typing import Any
 
-from council.agents.factchecker import build_claim_structurer, build_factchecker, build_factcheck_toolset
-from council.agents.moderator import OUTPUT_KEY as MOD_KEY, build_moderator, make_guard_callback
+from council.agents.factchecker import (
+    build_claim_structurer,
+    build_factcheck_toolset,
+    build_factchecker,
+)
+from council.agents.moderator import build_moderator, make_guard_callback
 from council.agents.panelist import build_panelist
 from council.agents.synthesizer import build_synthesizer
 from council.app import CouncilApp, run_agent_for_output
 from council.config import MAX_PANEL, MAX_ROUNDS, MIN_PANEL, MODEL
 from council.guardrails.claim_guard import strike_unsupported
 from council.guardrails.input_guard import GuardOutcome, classify_refusal, validate_question
-from council.orchestration.fallback import fallback_roster
 from council.orchestration import session_state
+from council.orchestration.fallback import fallback_roster
 from council.schemas.claim import Claim, ClaimStatus
 from council.schemas.roster import PanelRoster, RosterSource
 from council.schemas.trace import DebateTurn, DeliberationTrace, TraceEvent, TraceKind
 from council.schemas.verdict import VerdictBrief
+
+_log = logging.getLogger("council.deliberation")
 
 
 @dataclass
@@ -91,14 +99,13 @@ def _prior_context_block(session) -> str:
     message and threaded into the Synthesizer payload so a follow-up builds on
     earlier deliberation rather than starting cold. Treated as advisory context.
     """
-    prior_q = session_state.get_prior_questions(session)
     prior_v = session_state.get_prior_verdicts(session)
     if not prior_v:
         return ""
     lines = ["PRIOR SESSION CONTEXT (reference only if the follow-up relates):"]
-    for i, v in enumerate(prior_v):
-        q = prior_q[i] if i < len(prior_q) else ""
-        lines.append(f"- Prior question: {q!r}")
+    for v in prior_v:
+        # The verdict's own question: a stopped run leaves a question without one.
+        lines.append(f"- Prior question: {v.question!r}")
         lines.append(f"- Prior recommendation: {v.recommendation!r} (confidence: {v.confidence})")
     lines.append("END PRIOR CONTEXT.")
     return "\n".join(lines) + "\n\n"
@@ -137,6 +144,7 @@ async def recruit_with_fallback(
     trace = DeliberationTrace()
     moderator = build_moderator(model, guard_callback=make_guard_callback(question))
     msg = message if message is not None else question
+    msg += f"\n\nPANEL SIZE: {panel_size}"
 
     async def _attempt() -> PanelRoster | None:
         try:
@@ -144,7 +152,8 @@ async def recruit_with_fallback(
             if structured is None:
                 return None
             return PanelRoster.model_validate(structured)
-        except Exception:
+        except Exception as exc:
+            _log.warning("recruit attempt failed: %s", type(exc).__name__)
             return None
 
     roster = await _attempt()
@@ -173,7 +182,8 @@ async def structure_claims_with_retry(
             if not isinstance(structured, list):
                 return None
             return [Claim.model_validate(c) for c in structured]
-        except Exception:
+        except Exception as exc:
+            _log.warning("claim structuring attempt failed: %s", type(exc).__name__)
             return None
 
     claims = await _attempt()
@@ -206,7 +216,8 @@ async def synthesize_with_retry(
             if structured is None:
                 return None
             return VerdictBrief.model_validate(structured)
-        except Exception:
+        except Exception as exc:
+            _log.warning("synthesis attempt failed: %s", type(exc).__name__)
             return None
 
     brief = await _attempt()
@@ -303,7 +314,8 @@ async def run_deliberation(
                 _text, structured = await run_agent_for_output(app, agent, session, msg)
                 from council.schemas.trace import PanelistTurn
                 turn = PanelistTurn.model_validate(structured)
-            except Exception:
+            except Exception as exc:
+                _log.warning("panelist turn failed: %s", type(exc).__name__)
                 # degrade gracefully: a minimal non-empty turn (FR-018 spirit)
                 from council.schemas.trace import PanelistTurn
                 turn = PanelistTurn(content="(this panelist offered no argument)", references_prior=False)
@@ -322,7 +334,8 @@ async def run_deliberation(
     fc = build_factchecker(models["factchecker"], toolset=toolset)
     try:
         evidence, _struct = await run_agent_for_output(app, fc, session, _transcript_text(transcript, guard.question))
-    except Exception:
+    except Exception as exc:
+        _log.warning("fact-check pass failed: %s", type(exc).__name__)
         evidence = ""
     trace.add(TraceEvent(ts=_now(), kind=TraceKind.tool_call, actor="factchecker",
                          detail="fact-check pass against Wikipedia"))

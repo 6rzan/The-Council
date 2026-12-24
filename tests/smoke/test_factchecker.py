@@ -9,11 +9,11 @@ import json
 
 import pytest
 
-from council.agents.factchecker import build_claim_structurer, build_factchecker
+from council.agents.factchecker import build_factchecker
 from council.app import CouncilApp, run_agent_for_output
 from council.orchestration.deliberation import structure_claims_with_retry
 from council.schemas.claim import Claim, ClaimStatus
-from tests._fakes import ScriptedLlm, FACTCHECKER_EVIDENCE, CLAIMS
+from tests._fakes import CLAIMS, FACTCHECKER_EVIDENCE, ScriptedLlm
 
 
 @pytest.mark.asyncio

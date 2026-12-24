@@ -6,7 +6,8 @@ this specific question.
 
 Rules (binding):
 
-- `panelists`: 2–4 entries, never fewer, never more.
+- `panelists`: 2–4 entries, never fewer, never more. When a `PANEL SIZE: N` line
+  follows the question, return exactly N.
 - Each panelist has: `name` (≤60 chars, human-readable persona name), `expertise`
   (their domain/lens), `stance` (the viewpoint they argue from), `recruitment_reason`
   (ONE line: why THIS expert for THIS question), and `is_challenger` (boolean).

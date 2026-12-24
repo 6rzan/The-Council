@@ -1,0 +1,44 @@
+/* Shared tokens and controls for the landing page and the console. */
+:root{
+  --bg:#070a09; --surface:#0f1613; --surface2:#15201b;
+  --line:#1f2e28; --line2:#30473d;
+  --ink:#eef5f1; --muted:#a3b5ac; --faint:#7d9187;
+  --jade:#3fe0a0; --amber:#f4b740; --sky:#74b9ff; --coral:#ff8573; --violet:#c3a6ff;
+  --on-jade:#04150d;
+  --r:16px; --r-sm:10px;
+  --sans:"Segoe UI Variable Text","SF Pro Text",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --display:"Segoe UI Variable Display","SF Pro Display",var(--sans);
+  --mono:ui-monospace,"Cascadia Code",SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{color-scheme:dark; scroll-behavior:smooth; scroll-padding-top:88px}
+body{margin:0; background:var(--bg); color:var(--ink); font-family:var(--sans); line-height:1.55;
+  -webkit-font-smoothing:antialiased}
+a{color:var(--jade)}
+button,input,select,textarea{font:inherit; color:inherit}
+.hidden{display:none !important}
+:focus-visible{outline:2px solid var(--jade); outline-offset:3px}
+
+.brand{display:inline-flex; align-items:center; gap:11px; color:var(--ink); text-decoration:none;
+  font:650 18px/1 var(--display); letter-spacing:-.01em}
+.brand img{width:30px; height:30px; display:block}
+
+.btn{display:inline-flex; align-items:center; justify-content:center; gap:9px; min-height:44px; padding:0 18px;
+  border:1px solid var(--line2); border-radius:var(--r-sm); background:var(--surface); color:var(--ink);
+  font-size:15px; font-weight:600; text-decoration:none; cursor:pointer; transition:background .15s,border-color .15s}
+.btn:hover{background:var(--surface2); border-color:var(--jade)}
+.btn.primary{background:var(--jade); border-color:var(--jade); color:var(--on-jade)}
+.btn.primary:hover{background:#6aebb8; border-color:#6aebb8}
+.btn:disabled{opacity:.5; cursor:not-allowed}
+
+.status{flex:none; padding:2px 9px; border-radius:6px; font-size:12px; font-weight:650; line-height:1.5}
+.status.supported{background:rgba(63,224,160,.16); color:var(--jade)}
+.status.uncertain{background:rgba(244,183,64,.16); color:var(--amber)}
+.status.unsupported{background:rgba(255,133,115,.16); color:var(--coral)}
+.meter{height:8px; border-radius:4px; background:var(--line); overflow:hidden}
+.meter i{display:block; height:100%; border-radius:4px; background:var(--jade); transition:width .8s ease}
+
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation:none !important; transition:none !important}
+}

@@ -5,17 +5,14 @@ minimal well-formed brief that flags the degradation.
 """
 from __future__ import annotations
 
-import json
-
 import pytest
 
-from council.agents.synthesizer import build_synthesizer
-from council.app import CouncilApp, run_agent_for_output
+from council.app import CouncilApp
 from council.orchestration.deliberation import synthesize_with_retry
 from council.orchestration.fallback import fallback_roster
-from council.schemas.claim import Claim, ClaimStatus
+from council.schemas.claim import Claim
 from council.schemas.verdict import VerdictBrief
-from tests._fakes import ScriptedLlm, VERDICT, CLAIMS
+from tests._fakes import CLAIMS, ScriptedLlm
 
 
 def _claims():

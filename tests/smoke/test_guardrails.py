@@ -6,10 +6,7 @@ whose only terminal event is ``refusal`` with no ``recruit``/``verdict``.
 """
 from __future__ import annotations
 
-import pytest
-
-from council.guardrails.input_guard import GuardOutcome, classify_refusal
-
+from council.guardrails.input_guard import classify_refusal
 
 # ---------------- unit: classification ----------------
 
@@ -53,8 +50,8 @@ def test_injection_is_neutralized_as_content():
 # ---------------- integration: ASGI TestClient stream ----------------
 
 def _stream_kinds(web_client, question):
+
     from tests.e2e.test_deliberation import _parse_sse
-    import json
     with web_client.stream(
         "GET", "/api/deliberate/stream",
         params={"question": question, "rounds": 1, "panel": 2},

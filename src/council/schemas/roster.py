@@ -46,7 +46,7 @@ class PanelRoster(BaseModel):
         return v
 
     @model_validator(mode="after")
-    def _check_challenger_and_uniques(self) -> "PanelRoster":
+    def _check_challenger_and_uniques(self) -> PanelRoster:
         if not any(p.is_challenger for p in self.panelists):
             raise ValueError("roster must include at least one challenger (FR-010)")
         names = [p.name for p in self.panelists]

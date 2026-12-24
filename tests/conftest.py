@@ -123,8 +123,8 @@ def web_client(app, scripted_models, monkeypatch):
     from fastapi.testclient import TestClient
 
     from council import providers
-    from council.web import server as webserver
     from council.orchestration import deliberation as delib
+    from council.web import server as webserver
 
     # Bind a Google provider so the stream runs offline (feature 002 gate).
     binding = providers.RunBinding(
