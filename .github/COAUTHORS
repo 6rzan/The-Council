@@ -3,7 +3,9 @@
 # The .githooks/commit-msg hook reads this file and appends a trailer for each
 # entry below (skipping the commit's own author, and skipping anyone already
 # credited). Format: Full Name <email>
-Taha Fahd <tahafahd40@gmail.com>
-ESAM Al-AREQi <esammostafa9@gmail.com>
-Kamil Ayub Khan <kamil.ayub.khan@gmail.com>
-Ahmad Hemedany <ahemedany@hotmail.com>
+# Use GitHub noreply addresses: they credit the same profile and keep personal
+# email addresses out of the public history.
+Taha Fahd <125373395+6rzan@users.noreply.github.com>
+ESAM Al-AREQi <236565874+esammostafa9-cloud@users.noreply.github.com>
+Kamil Ayub Khan <128897521+Slimyzz@users.noreply.github.com>
+Ahmad Hemedany <176784838+hemedany@users.noreply.github.com>
