@@ -14,11 +14,11 @@ from __future__ import annotations
 import json
 from collections.abc import Iterable
 
-from pydantic import PrivateAttr
 from google.adk.models import BaseLlm
 from google.adk.models.llm_request import LlmRequest
 from google.adk.models.llm_response import LlmResponse
 from google.genai import types
+from pydantic import PrivateAttr
 
 # ---- Canned roster (schema-valid PanelRoster) ----
 ROSTER = {

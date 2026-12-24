@@ -80,6 +80,15 @@ def provider_env_default() -> tuple[str, str | None, str | None] | None:
     return (prov, model, base)
 
 
+def user_agent() -> str:
+    """User-Agent for Wikipedia requests.
+
+    Wikimedia rejects default HTTP-library agents with 403. Its policy also asks
+    operators for contact details; set ``COUNCIL_USER_AGENT`` to supply yours.
+    """
+    return key_from_env("COUNCIL_USER_AGENT") or "factcheck-mcp/0.1 python-httpx/0.28"
+
+
 def use_vertex() -> bool:
     """Whether to use the Vertex backend (default FALSE = AI Studio)."""
     return _settings().get("GOOGLE_GENAI_USE_VERTEXAI", "FALSE").strip().upper() == "TRUE"

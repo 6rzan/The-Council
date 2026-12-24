@@ -17,7 +17,8 @@ network or a key.
 from __future__ import annotations
 
 import asyncio
-from typing import Any, AsyncIterator
+from collections.abc import AsyncIterator
+from typing import Any
 
 from google.adk.agents import LlmAgent
 from google.adk.runners import Runner
@@ -49,6 +50,9 @@ class CouncilApp:
         self.session_service = session_service or make_session_service()
         self.app_name = app_name
         self.user_id = user_id
+        # The session service hands out copies, so state written on one request
+        # would be lost by the next. Keep the live objects for follow-ups.
+        self._live_sessions: dict[str, Session] = {}
 
     # -- sessions -------------------------------------------------------
 
@@ -63,11 +67,13 @@ class CouncilApp:
         )
 
     async def get_or_create_session(self, session_id: str | None = None) -> Session:
-        if session_id:
-            existing = await self.get_session(session_id)
-            if existing is not None:
-                return existing
-        return await self.create_session(session_id=session_id)
+        if session_id and session_id in self._live_sessions:
+            return self._live_sessions[session_id]
+        session = await self.get_session(session_id) if session_id else None
+        if session is None:
+            session = await self.create_session(session_id=session_id)
+        self._live_sessions[session.id] = session
+        return session
 
     # -- agent turns ----------------------------------------------------
 
@@ -135,7 +141,7 @@ def _is_transient(exc: BaseException) -> bool:
 
 
 async def run_agent_for_output(
-    app: "CouncilApp",
+    app: CouncilApp,
     agent: LlmAgent,
     session: Session,
     message_text: str,
@@ -169,7 +175,7 @@ async def run_agent_for_output(
 
 
 async def _run_once(
-    app: "CouncilApp",
+    app: CouncilApp,
     agent: LlmAgent,
     session: Session,
     message_text: str,

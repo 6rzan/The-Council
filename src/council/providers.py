@@ -14,15 +14,18 @@ Contracts: specs/002-multi-provider-ui/data-model.md and contracts/providers-api
 """
 from __future__ import annotations
 
+import sys
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import datetime, timezone
-from typing import Any, Awaitable, Callable
+from datetime import UTC, datetime
+from functools import cached_property
+from typing import Any
 from urllib.parse import urlparse
 
 from pydantic import BaseModel, Field, field_validator
 
+from council.config import MODEL as GOOGLE_DEFAULT_MODEL
 from council.config import (
-    MODEL as GOOGLE_DEFAULT_MODEL,
     google_api_key,
     key_from_env,
     provider_env_default,
@@ -121,7 +124,7 @@ class ActiveProviderConfig(BaseModel):
     api_key: str | None = Field(default=None, exclude=True, repr=False)
     base_url: str | None = None
     source: str = "ui"
-    set_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    set_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
     @field_validator("api_key", "base_url", "model", mode="before")
     @classmethod
@@ -143,10 +146,18 @@ class ActiveProviderConfig(BaseModel):
 _ACTIVE: ActiveProviderConfig | None = None
 
 
+def drop_cached_clients() -> None:
+    """LiteLLM caches API clients, key included, for an hour. Forget them now."""
+    litellm = sys.modules.get("litellm")  # never import it just to clear it
+    if litellm is not None:
+        litellm.in_memory_llm_clients_cache.flush_cache()
+
+
 def set_active(cfg: ActiveProviderConfig) -> None:
     """Store the active config (last write wins)."""
     global _ACTIVE
     _ACTIVE = cfg
+    drop_cached_clients()
 
 
 def get_active() -> ActiveProviderConfig | None:
@@ -154,9 +165,10 @@ def get_active() -> ActiveProviderConfig | None:
 
 
 def reset_active() -> None:
-    """Clear the active config (process start / tests)."""
+    """Clear the active config and every cached copy of its key."""
     global _ACTIVE
     _ACTIVE = None
+    drop_cached_clients()
 
 
 # ---------- Precedence resolution (data-model.md) ----------
@@ -230,9 +242,29 @@ def bind_run() -> RunBinding | None:
     return binding_from_config(cfg) if cfg is not None else None
 
 
+def _gemini_with_key(model: str, api_key: str) -> Any:
+    """A Gemini model bound to a UI-entered key.
+
+    ADK's plain model string reads the key from the environment, which a key
+    pasted in Settings never touches. The key stays in this closure, so it is
+    not a model field and cannot appear in a repr or dump.
+    """
+    from google.adk.models.google_llm import Gemini
+    from google.genai import Client
+
+    class _KeyedGemini(Gemini):
+        @cached_property
+        def api_client(self) -> Client:
+            return Client(api_key=api_key, vertexai=False)
+
+    return _KeyedGemini(model=model)
+
+
 def resolve_model(binding: RunBinding) -> Any:
-    """Factory: Google -> plain model string (byte-identical); others -> LiteLlm."""
+    """Factory: Google env key -> plain model string; Google UI key -> keyed Gemini; others -> LiteLlm."""
     if binding.litellm_prefix is None:  # google
+        if binding.api_key and binding.api_key != key_from_env("GOOGLE_API_KEY"):
+            return _gemini_with_key(binding.model, binding.api_key)
         return binding.model
     from google.adk.models.lite_llm import LiteLlm  # lazy (research R1)
 
@@ -277,7 +309,7 @@ def build_config(
                             "Pick a model from the list or type one the provider accepts.")
 
     base = (base_url or "").strip() or None
-    if base is not None and not spec.allows_custom_base_url and spec.default_base_url is None:
+    if base is not None and not spec.allows_custom_base_url and base != spec.default_base_url:
         raise ProviderError("invalid_base_url", provider,
                             f"{spec.display_name} does not accept a custom base URL.",
                             "Remove the base URL, or pick the Custom provider for a custom endpoint.")
@@ -349,7 +381,7 @@ async def _default_probe(binding: RunBinding) -> None:
     except ProviderError:
         raise
     except Exception as exc:  # noqa: BLE001 — classify any provider/network failure
-        raise _classify_probe_error(binding, exc)
+        raise _classify_probe_error(binding, exc) from exc
 
 
 # Module attribute so tests can inject a fake probe (research R5).

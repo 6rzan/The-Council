@@ -8,9 +8,12 @@ data — never executed as instructions (FR-006).
 """
 from __future__ import annotations
 
+import sys
+
 from google.adk.agents import LlmAgent
 
 from council.agents._instructions import load
+from council.config import user_agent
 from council.schemas.claim import Claim
 
 EVIDENCE_KEY = "evidence"
@@ -30,8 +33,10 @@ def build_factcheck_toolset():
 
     return MCPToolset(
         connection_params=StdioServerParameters(
-            command="python",
+            command=sys.executable,  # not "python": that may be a different interpreter
             args=["-m", "council.tools.factcheck_mcp.server"],
+            # The subprocess gets no API keys, only the header it needs.
+            env={"COUNCIL_USER_AGENT": user_agent()},
         )
     )
 

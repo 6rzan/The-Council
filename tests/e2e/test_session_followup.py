@@ -6,7 +6,6 @@ the first session (nothing persists beyond the session — FR-012).
 """
 from __future__ import annotations
 
-import pytest
 from fastapi.testclient import TestClient
 
 from council.orchestration import deliberation as delib

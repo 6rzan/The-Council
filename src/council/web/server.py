@@ -3,8 +3,8 @@
 Implements contracts/web-ui.md (001) plus feature 002 deltas
 (contracts/providers-api.md, contracts/web-ui-v2.md):
 
-* serves ``index.html`` and its same-origin ``static/app.js`` / ``static/style.css``
-  (no CDN, no external requests, no build step — research R7);
+* serves the landing page at ``/`` and the console at ``/console`` with their
+  same-origin assets (no CDN, no external requests, no build step — research R7);
 * ``GET /api/providers`` and ``POST /api/providers/active`` manage the one
   server-wide active provider config (credentials in memory only, never logged);
 * ``GET /api/deliberate/stream`` binds the active provider once at stream start,
@@ -17,11 +17,13 @@ page's values are never trusted (Principle IV). Request bodies are never logged.
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from council import providers
 from council.app import CouncilApp
@@ -29,15 +31,36 @@ from council.config import DEFAULT_PANEL, MAX_PANEL, MAX_ROUNDS, MIN_PANEL
 from council.guardrails.input_guard import clamp
 from council.orchestration import deliberation
 
+_log = logging.getLogger("council.web")
+
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
-_INDEX = _STATIC_DIR / "index.html"
+_LANDING = _STATIC_DIR / "index.html"
+_CONSOLE = _STATIC_DIR / "console.html"
 
 # SSE terminal kinds — exactly one per stream, then the stream closes.
 _TERMINAL = {"verdict", "refusal", "clarify"}
 
 _ASSETS = {
-    "app.js": "application/javascript",
-    "style.css": "text/css",
+    name: (_STATIC_DIR / name, media)
+    for name, media in {
+        "base.css": "text/css",
+        "landing.css": "text/css",
+        "console.css": "text/css",
+        "console.js": "application/javascript",
+        "settings.js": "application/javascript",
+        "favicon.svg": "image/svg+xml",
+    }.items()
+}
+
+# Same-origin only: the browser itself blocks injected scripts, foreign requests,
+# and framing. Inline style attributes carry the per-panelist colors.
+_SECURITY_HEADERS = {
+    "Content-Security-Policy": (
+        "default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; "
+        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    ),
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
 }
 
 
@@ -73,22 +96,47 @@ def _providers_payload() -> dict:
     return {"providers": provs, "active": active_out, "configured_any": configured_any}
 
 
-def create_app(*, app: CouncilApp | None = None) -> FastAPI:
-    """Build the FastAPI app. ``app`` (CouncilApp) is injectable for tests."""
+def create_app(
+    *, app: CouncilApp | None = None, allowed_hosts: list[str] | None = None
+) -> FastAPI:
+    """Build the FastAPI app. ``app`` (CouncilApp) is injectable for tests.
+
+    ``allowed_hosts`` restricts the Host header. The local launcher sets it so a
+    DNS-rebinding page cannot reach the API; containers sit behind their own
+    hostname and leave it unset.
+    """
     council_app = app or CouncilApp()
     fastapi = FastAPI(title="The Council", docs_url=None, redoc_url=None, openapi_url=None)
+    if allowed_hosts:
+        fastapi.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
+
+    @fastapi.middleware("http")
+    async def browser_boundary(request: Request, call_next):
+        # Without this, any site the user visits could start runs on their key.
+        # Browsers set Sec-Fetch-Site and pages cannot forge it; other clients omit it.
+        site = request.headers.get("sec-fetch-site", "same-origin")
+        if request.url.path.startswith("/api/") and site not in ("same-origin", "none"):
+            response = JSONResponse(status_code=403, content={"detail": "Cross-site request refused."})
+        else:
+            response = await call_next(request)
+        response.headers.update(_SECURITY_HEADERS)
+        return response
 
     @fastapi.get("/", response_class=HTMLResponse)
-    async def index() -> HTMLResponse:
-        return HTMLResponse(_INDEX.read_text(encoding="utf-8"))
+    async def landing() -> HTMLResponse:
+        return HTMLResponse(_LANDING.read_text(encoding="utf-8"))
+
+    @fastapi.get("/console", response_class=HTMLResponse)
+    async def console() -> HTMLResponse:
+        return HTMLResponse(_CONSOLE.read_text(encoding="utf-8"))
 
     @fastapi.get("/static/{name}")
     async def static_asset(name: str) -> Response:
-        media = _ASSETS.get(name)
-        target = (_STATIC_DIR / name).resolve()
-        # Same-origin only; never serve outside the static dir.
-        if media is None or _STATIC_DIR not in target.parents:
+        # Allowlist lookup: the request value never becomes part of a path.
+        asset = _ASSETS.get(name)
+        if asset is None:
             return Response(status_code=404)
+        target, media = asset
         return Response(target.read_text(encoding="utf-8"), media_type=media)
 
     @fastapi.get("/api/providers")
@@ -97,14 +145,22 @@ def create_app(*, app: CouncilApp | None = None) -> FastAPI:
 
     @fastapi.post("/api/providers/active")
     async def set_active_provider(req: ProviderActiveRequest):
+        # Changing only the model keeps the key already entered, but a stored key
+        # is never carried over to a different provider or base URL.
+        prev = providers.get_active()
+        api_key, base_url = req.api_key, req.base_url
+        if prev is not None and prev.provider_id == req.provider:
+            base_url = (base_url or "").strip() or prev.base_url
+            if base_url == prev.base_url:
+                api_key = (api_key or "").strip() or prev.api_key
+
         # 1. Structural validation — fails fast with 400, no network.
         try:
-            cfg = providers.build_config(req.provider, req.model, req.api_key, req.base_url)
+            cfg = providers.build_config(req.provider, req.model, api_key, base_url)
         except providers.ProviderError as err:
             return JSONResponse(status_code=400, content={"error": err.to_dict()})
 
         # 2. Probe only when a new key/base-URL/provider warrants it.
-        prev = providers.get_active()
         need_probe = (
             req.api_key is not None
             or prev is None
@@ -120,6 +176,12 @@ def create_app(*, app: CouncilApp | None = None) -> FastAPI:
         # 3. Store (memory only) and report.
         providers.set_active(cfg)
         return {"ok": True, "active": {"provider": cfg.provider_id, "model": cfg.model, "source": cfg.source}}
+
+    @fastapi.delete("/api/providers/active")
+    async def forget_active_provider() -> dict:
+        """Drop the key entered in Settings; the environment default applies again."""
+        providers.reset_active()
+        return _providers_payload()
 
     @fastapi.get("/api/deliberate/stream")
     async def deliberate_stream(
@@ -161,9 +223,15 @@ def create_app(*, app: CouncilApp | None = None) -> FastAPI:
                         terminal = ev.kind
                         break
             except Exception as exc:  # never crash/hang the stream (FR-018 spirit)
-                err = json.dumps({"detail": f"{type(exc).__name__}: {exc}"})
+                # Exception text can carry provider responses; keep it out of the page.
+                _log.error("deliberation failed: %s", type(exc).__name__)
+                _log.debug("deliberation failure detail", exc_info=exc)
+                err = json.dumps({"detail": "The deliberation stopped on an unexpected server error."})
                 yield f"event: error\ndata: {err}\n\n"
                 return
+            finally:
+                if providers.bind_run() != binding:  # key changed or forgotten mid-run
+                    providers.drop_cached_clients()
             if terminal is None:
                 # safety net: always emit a terminal event so the page can finish
                 yield f"event: error\ndata: {json.dumps({'detail': 'stream ended without a terminal event'})}\n\n"

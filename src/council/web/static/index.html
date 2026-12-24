@@ -3,111 +3,157 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The Council — A Self-Assembling Deliberation Engine</title>
-<link rel="stylesheet" href="/static/style.css">
+<title>The Council: hear the argument before you trust the answer</title>
+<meta name="description" content="Ask a hard question. The Council recruits a panel of AI experts, has them debate, checks their claims against Wikipedia, and shows you who disagreed.">
+<link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+<link rel="stylesheet" href="/static/base.css">
+<link rel="stylesheet" href="/static/landing.css">
 </head>
 <body>
-<header>
-  <div class="brand">
-    <h1>The Council</h1>
-    <p>It recruits its own expert panel, debates, fact-checks, and delivers a Verdict Brief.</p>
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/static/favicon.svg" alt="">The Council</a>
+    <nav aria-label="Main">
+      <a href="#why">Why it exists</a>
+      <a href="#how">How it works</a>
+      <a href="#safeguards">Safeguards</a>
+      <a href="https://github.com/6rzan/The-Council">GitHub</a>
+    </nav>
+    <a class="btn primary" href="/console">Try the system</a>
   </div>
-  <div class="spacer"></div>
-  <span id="chip" class="chip hidden"><span class="dot"></span><b id="chip-provider">—</b><span class="model" id="chip-model"></span></span>
-  <button id="open-settings" class="btn">⚙ Settings</button>
 </header>
 
 <main>
-  <!-- Get-started (shown when no provider is configured) -->
-  <section id="getstarted" class="getstarted hidden">
-    <h2>Welcome to The Council</h2>
-    <p>To begin, choose an AI provider and add a key. Google Gemini, OpenAI, Anthropic,
-       OpenCode Zen, or any OpenAI-compatible endpoint all work — your key stays in memory
-       and is never written to disk.</p>
-    <p id="getstarted-extra" class="hidden"></p>
-    <button id="getstarted-btn" class="btn primary">Open Settings to get started</button>
-  </section>
-
-  <!-- Question bar -->
-  <div id="bar" class="bar hidden">
-    <input id="q" placeholder="Ask a hard question, e.g. Should a mid-size city ban gas leaf blowers by 2030?" autofocus>
-    <div class="opts">
-      <label>Rounds<input id="rounds" type="number" value="2" min="1" max="2"></label>
-      <label>Panel<input id="panel" type="number" value="3" min="2" max="4"></label>
+  <section class="hero">
+    <div class="wrap">
+      <div>
+        <h1>Hear the <em>argument</em> before you trust the answer.</h1>
+        <p class="lead">Ask a hard question. The Council recruits a panel of AI experts, makes them
+          debate it, checks their claims against Wikipedia, and tells you who still disagrees.</p>
+        <div class="actions">
+          <a class="btn primary" href="/console">Try the system</a>
+          <a class="btn" href="#how">See how it works</a>
+        </div>
+        <p class="note">Open source under MIT. Runs on your own computer.</p>
+      </div>
+      <div class="chamber">
+        <svg viewBox="0 60 620 370" role="img" aria-label="A debating chamber. Three panelists and a fact-checker exchange arguments around one question.">
+        <circle class="seat" cx="468.4" cy="349.7" r="7"/><circle class="seat" cx="431.1" cy="267.5" r="7"/><circle class="seat" cx="396.7" cy="237.5" r="7"/><circle class="seat" cx="355.2" cy="218.5" r="7"/><circle class="seat" cx="310.0" cy="212.0" r="7"/><circle class="seat" cx="264.8" cy="218.5" r="7"/><circle class="seat" cx="223.3" cy="237.5" r="7"/><circle class="seat" cx="188.9" cy="267.5" r="7"/><circle class="seat" cx="164.3" cy="305.9" r="7"/><circle class="seat" cx="151.6" cy="349.7" r="7"/><circle class="seat" cx="532.8" cy="340.7" r="7"/><circle class="seat" cx="522.8" cy="299.0" r="7"/><circle class="seat" cx="505.1" cy="260.0" r="7"/><circle class="seat" cx="480.3" cy="225.0" r="7"/><circle class="seat" cx="449.3" cy="195.3" r="7"/><circle class="seat" cx="373.5" cy="156.2" r="7"/><circle class="seat" cx="331.4" cy="148.0" r="7"/><circle class="seat" cx="288.6" cy="148.0" r="7"/><circle class="seat" cx="246.5" cy="156.2" r="7"/><circle class="seat" cx="206.7" cy="172.1" r="7"/><circle class="seat" cx="170.7" cy="195.3" r="7"/><circle class="seat" cx="139.7" cy="225.0" r="7"/><circle class="seat" cx="97.2" cy="299.0" r="7"/><circle class="seat" cx="87.2" cy="340.7" r="7"/><circle class="seat" cx="597.2" cy="331.6" r="7"/><circle class="seat" cx="588.5" cy="291.1" r="7"/><circle class="seat" cx="574.1" cy="252.2" r="7"/><circle class="seat" cx="554.3" cy="215.8" r="7"/><circle class="seat" cx="529.5" cy="182.5" r="7"/><circle class="seat" cx="500.3" cy="153.1" r="7"/><circle class="seat" cx="467.1" cy="128.2" r="7"/><circle class="seat" cx="430.7" cy="108.3" r="7"/><circle class="seat" cx="391.9" cy="93.8" r="7"/><circle class="seat" cx="351.4" cy="85.0" r="7"/><circle class="seat" cx="310.0" cy="82.0" r="7"/><circle class="seat" cx="268.6" cy="85.0" r="7"/><circle class="seat" cx="152.9" cy="128.2" r="7"/><circle class="seat" cx="119.7" cy="153.1" r="7"/><circle class="seat" cx="90.5" cy="182.5" r="7"/><circle class="seat" cx="65.7" cy="215.8" r="7"/><circle class="seat" cx="45.9" cy="252.2" r="7"/><circle class="seat" cx="31.5" cy="291.1" r="7"/><circle class="seat" cx="22.8" cy="331.6" r="7"/>
+        <path class="arc" stroke="#f4b740" d="M111.3 266.4Q277.5 272.0 408.6 169.8"/><path class="arc" stroke="#c3a6ff" d="M408.6 169.8Q314.0 161.7 220.4 96.2"/><path class="arc" stroke="#74b9ff" d="M220.4 96.2Q183.1 204.2 111.3 266.4"/><path class="arc" stroke="#3fe0a0" d="M408.6 169.8Q420.2 251.7 456.2 306.9"/>
+        <circle cx="111.3" cy="266.4" r="25" fill="#0b110e" stroke="#74b9ff" stroke-width="3"/><text x="111.3" y="266.4" fill="#74b9ff">LO</text><circle cx="408.6" cy="169.8" r="25" fill="#0b110e" stroke="#f4b740" stroke-width="3"/><text x="408.6" y="169.8" fill="#f4b740">MB</text><circle cx="220.4" cy="96.2" r="25" fill="#0b110e" stroke="#c3a6ff" stroke-width="3"/><text x="220.4" y="96.2" fill="#c3a6ff">PR</text><circle cx="456.2" cy="306.9" r="25" fill="#0b110e" stroke="#3fe0a0" stroke-width="3"/><text x="456.2" y="306.9" fill="#3fe0a0">FC</text>
+        <circle cx="310" cy="372" r="46" fill="#3fe0a0"/><text x="310" y="372" fill="#04150d" style="font-size:46px;font-weight:700">?</text>
+      </svg>
+        <div class="quotes">
+          <blockquote><b style="color:var(--sky)">Dr. Lena Ortiz, health scientist</b><p>Crews wear these machines for hours a day. The exhaust is released right at the operator's back.</p></blockquote>
+          <blockquote aria-hidden="true"><b style="color:var(--amber)">Marcus Bell, challenger</b><p>Lena describes the harm but not the bill. A hard deadline lands on small firms first.</p></blockquote>
+          <blockquote aria-hidden="true"><b style="color:var(--violet)">Priya Raman, policy analyst</b><p>Marcus's cost point is a design constraint, not a veto. Fund trade-ins before any fines begin.</p></blockquote>
+        </div>
+      </div>
     </div>
-    <button id="ask" class="btn primary">Convene</button>
-  </div>
-  <div id="run-hint" class="hint-line hidden"></div>
-
-  <!-- Stage timeline -->
-  <div id="timeline" class="timeline hidden">
-    <div class="step" data-stage="recruit"><div class="ic">1</div><div class="lbl">Assembling panel</div></div>
-    <div class="step" data-stage="debate"><div class="ic">2</div><div class="lbl">Debate</div></div>
-    <div class="step" data-stage="factcheck"><div class="ic">3</div><div class="lbl">Fact-check</div></div>
-    <div class="step" data-stage="synth"><div class="ic">4</div><div class="lbl">Synthesis</div></div>
-    <div class="step" data-stage="verdict"><div class="ic">5</div><div class="lbl">Verdict</div></div>
-  </div>
-
-  <!-- Terminal cards -->
-  <section id="refusal-sec" class="hidden"><div id="refusal-card" class="terminal refusal"></div></section>
-  <section id="clarify-sec" class="hidden"><div id="clarify-card" class="terminal clarify"></div></section>
-  <section id="error-sec" class="hidden"><div id="error-card" class="terminal error"></div></section>
-
-  <!-- Live deliberation -->
-  <section id="panel-sec" class="hidden">
-    <h2 class="sec">Panel assembly</h2>
-    <div id="notice" class="notice hidden"></div>
-    <div class="grid" id="panel"></div>
   </section>
 
-  <section id="debate-sec" class="hidden"><h2 class="sec">Debate</h2><div id="debate"></div></section>
-  <section id="facts-sec" class="hidden"><h2 class="sec">Fact-checks</h2><div id="facts"></div></section>
-  <section id="verdict-sec" class="hidden"><h2 class="sec">Verdict Brief</h2><div id="verdict" class="verdict"></div></section>
+  <section class="section" id="why">
+    <div class="wrap">
+      <h2>What a single answer leaves out</h2>
+      <p class="lead">“Should our city ban gas leaf blowers by 2030?” has no single right answer.
+        A chatbot will still give you one, in the same tone it uses for facts.</p>
+      <div class="contrast">
+        <div class="one">
+          <h3>One reply</h3>
+          <p class="reply">“Yes. Gas leaf blowers are noisy and polluting, and electric models are widely
+            available, so a ban by 2030 is reasonable.”</p>
+          <dl>
+            <div><dt>Opposition</dt><dd>Not mentioned</dd></div>
+            <div><dt>Sources</dt><dd>None given</dd></div>
+            <div><dt>Confidence</dt><dd>Sounds certain</dd></div>
+          </dl>
+        </div>
+        <div class="many">
+          <h3>The Council's verdict</h3>
+          <p class="reply">Adopt a phased ban: convert the city's own fleet first, fund trade-ins for small
+            operators, and enforce only once that money is in place.</p>
+          <dl>
+            <div><dt>Opposition</dt><dd>Marcus Bell: a deadline without trade-in money is a tax on small firms</dd></div>
+            <div><dt>Sources</dt><dd>Two claims backed by linked articles, one marked uncertain</dd></div>
+            <div><dt>Confidence</dt><dd>Medium</dd></div>
+          </dl>
+        </div>
+      </div>
+      <p class="note">Illustration. The verdict comes from the project's scripted demo.</p>
+    </div>
+  </section>
 
-  <details class="trace"><summary>Deliberation trace</summary><div id="trace"></div></details>
+  <section class="section" id="how" style="padding-top:0">
+    <div class="wrap">
+      <h2>From question to verdict in five steps</h2>
+      <p class="lead">You watch each one happen live.</p>
+      <ol class="steps">
+        <li><span class="n">1</span>
+          <div><h3>The question is screened</h3><p>Requests for personal medical, legal, or investment advice are declined before any model runs.</p></div>
+          <div class="exhibit"><div class="row"><span class="status uncertain">Declined</span>Which stocks should I buy tomorrow?</div><div class="row"><span class="status supported">Accepted</span>Should cities ban gas leaf blowers?</div></div></li>
+        <li><span class="n">2</span>
+          <div><h3>A panel is recruited</h3><p>Two to four experts are chosen for this question. At least one is there to challenge the rest.</p></div>
+          <div class="exhibit"><div class="row"><i class="dot" style="--c:var(--sky)"></i>Dr. Lena Ortiz<span class="r">Health scientist</span></div><div class="row"><i class="dot" style="--c:var(--amber)"></i>Marcus Bell<span class="r">Business owner, challenger</span></div><div class="row"><i class="dot" style="--c:var(--violet)"></i>Priya Raman<span class="r">Policy analyst</span></div></div></li>
+        <li><span class="n">3</span>
+          <div><h3>They debate</h3><p>Each expert reads what came before and answers it. Rebuttals are marked so you can follow the clash.</p></div>
+          <div class="exhibit"><div class="say" style="--c:var(--sky)"><b>Dr. Lena Ortiz</b>Marcus is right that cost matters, but his own crews carry the exposure.</div><div class="say" style="--c:var(--amber)"><b>Marcus Bell</b>I could live with a trade-in if the money arrives before the deadline.</div></div></li>
+        <li><span class="n">4</span>
+          <div><h3>Claims are checked</h3><p>A separate fact-checker looks claims up on Wikipedia. Anything the source contradicts is removed.</p></div>
+          <div class="exhibit"><div class="row"><span class="status supported">supported</span>Workplace noise can impair hearing</div><div class="row"><span class="status uncertain">uncertain</span>Small firms could absorb the cost</div></div></li>
+        <li><span class="n">5</span>
+          <div><h3>You get the verdict</h3><p>A recommendation, the best case for each side, a confidence level, and the dissents by name.</p></div>
+          <div class="exhibit"><div class="row">Confidence<span class="r">Medium</span></div><div class="meter"><i style="width:60%"></i></div><div class="row">Dissent<span class="r">Marcus Bell</span></div></div></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="section band" id="safeguards">
+    <div class="wrap">
+      <h2>Rules a model can't argue with</h2>
+      <p class="lead">Prompts can be ignored. These limits are enforced in code.</p>
+      <div class="facts">
+        <div style="--c:var(--amber)"><h3>A challenger on every panel</h3><p>A recruited panel without an opposing voice is rejected and replaced.</p></div>
+        <div style="--c:var(--jade)"><h3>Unsupported claims never pass</h3><p>They are removed before the verdict is written, whatever the model intended.</p></div>
+        <div style="--c:var(--sky)"><h3>Your keys stay in memory</h3><p>They are never written to disk or logs, and they are gone when you stop the server.</p></div>
+        <div style="--c:var(--violet)"><h3>Every run finishes</h3><p>Rounds are capped, and a failed step falls back to a clearly labelled result.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap models">
+      <div>
+        <h2>Bring the model you already use</h2>
+        <p class="lead">Pick a provider in Settings and paste your key. The whole panel runs on your choice.</p>
+      </div>
+      <ul>
+        <li>Google Gemini<span>Default, free tier available</span></li>
+        <li>OpenAI<span>Your key</span></li>
+        <li>Anthropic<span>Your key</span></li>
+        <li>OpenCode Zen<span>Your key</span></li>
+        <li>Your own endpoint<span>Any OpenAI-compatible server</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="section final">
+    <div class="wrap">
+      <h2>Put a hard question to the panel</h2>
+      <p class="lead">No key yet? The scripted demo shows a full run for free.</p>
+      <div class="actions"><a class="btn primary" href="/console">Try the system</a><a class="btn" href="https://github.com/6rzan/The-Council">View the code</a></div>
+      <code>python scripts/demo.py</code>
+    </div>
+  </section>
 </main>
 
-<!-- Settings slide-over -->
-<div id="overlay" class="overlay hidden"></div>
-<aside id="settings" class="settings hidden">
-  <button id="close-settings" class="close-x" aria-label="Close">×</button>
-  <h2>Model &amp; Provider</h2>
-  <p class="sub">Pick a provider and model, then add a key. The active choice powers every
-     role in the next deliberation.</p>
-
-  <div id="p-error" class="form-error hidden"></div>
-
-  <div class="field">
-    <label for="p-provider">Provider</label>
-    <select id="p-provider"></select>
+<footer>
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/static/favicon.svg" alt="">The Council</a>
+    <p>Panelists are AI personas, not real people. Verdicts can be wrong and are not medical, legal, or
+      financial advice. Product names belong to their owners. This project is not affiliated with or
+      endorsed by them.</p>
+    <nav aria-label="Project"><a href="https://github.com/6rzan/The-Council/blob/main/LICENSE">License</a><a href="https://github.com/6rzan/The-Council/blob/main/SECURITY.md">Security</a></nav>
   </div>
-
-  <div class="field">
-    <label for="p-model">Model</label>
-    <select id="p-model"></select>
-  </div>
-  <div class="field hidden" id="p-model-custom-field">
-    <label for="p-model-custom">Model name</label>
-    <input id="p-model-custom" placeholder="Type any model the provider accepts">
-  </div>
-
-  <div class="field hidden" id="p-baseurl-field">
-    <label for="p-baseurl">Base URL (OpenAI-compatible endpoint)</label>
-    <input id="p-baseurl" placeholder="OpenAI-compatible endpoint URL">
-  </div>
-
-  <div class="field">
-    <label for="p-key">API key</label>
-    <input id="p-key" type="password" placeholder="Paste your key — held in memory only">
-    <div id="p-env" class="env-badge hidden" style="margin-top:8px">✓ configured via environment</div>
-  </div>
-
-  <div class="row">
-    <button id="p-save" class="btn primary">Save</button>
-    <button id="p-cancel" class="btn">Cancel</button>
-  </div>
-</aside>
-
-<script src="/static/app.js"></script>
+</footer>
 </body>
 </html>

@@ -6,11 +6,11 @@ source-required-when-supported. (T014)
 import pytest
 from pydantic import ValidationError
 
-from council.config import MIN_PANEL, MAX_PANEL
-from council.schemas.roster import PanelRoster, Panelist, RosterSource
+from council.config import MAX_PANEL, MIN_PANEL
 from council.schemas.claim import Claim, ClaimStatus
-from council.schemas.verdict import VerdictBrief, Position, Dissent, Confidence
-from council.schemas.trace import TraceEvent, DeliberationTrace
+from council.schemas.roster import Panelist, PanelRoster, RosterSource
+from council.schemas.trace import DeliberationTrace, TraceEvent
+from council.schemas.verdict import Confidence, Dissent, Position, VerdictBrief
 
 
 def _panelist(name="A", challenger=False):

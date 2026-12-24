@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import pytest
 
-from council.app import CouncilApp
 from council.orchestration import deliberation as delib
 from council.orchestration import session_state
 from council.schemas.session import SessionContext

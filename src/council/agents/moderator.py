@@ -13,7 +13,7 @@ FR-016/FR-018 retry→fallback is handled by the orchestration loop's
 """
 from __future__ import annotations
 
-from typing import Callable, Optional
+from collections.abc import Callable
 
 from google.adk.agents import LlmAgent
 from google.adk.agents.callback_context import CallbackContext
@@ -26,14 +26,14 @@ from council.schemas.roster import PanelRoster
 OUTPUT_KEY = "roster"
 
 
-def make_guard_callback(question: str) -> Callable[[CallbackContext], Optional[types.Content]]:
+def make_guard_callback(question: str) -> Callable[[CallbackContext], types.Content | None]:
     """Build a ``before_agent_callback`` that guards the recruit step.
 
     Short-circuits (returns Content) on NEEDS_CLARIFICATION or REFUSE so the
     loop can emit the matching terminal SSE event. Returns None to continue.
     """
 
-    def _guard(callback_context: CallbackContext) -> Optional[types.Content]:
+    def _guard(callback_context: CallbackContext) -> types.Content | None:
         del callback_context  # not used; question is captured via closure
         result = validate_question(question)
         if result.outcome is GuardOutcome.NEEDS_CLARIFICATION:
@@ -55,7 +55,7 @@ def make_guard_callback(question: str) -> Callable[[CallbackContext], Optional[t
 def build_moderator(
     model,
     *,
-    guard_callback: Callable[[CallbackContext], Optional[types.Content]] | None = None,
+    guard_callback: Callable[[CallbackContext], types.Content | None] | None = None,
 ) -> LlmAgent:
     """The Moderator agent: guard (optional) + recruit (structured PanelRoster)."""
     return LlmAgent(

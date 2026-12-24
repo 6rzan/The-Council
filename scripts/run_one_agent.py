@@ -18,12 +18,16 @@ import asyncio
 import json
 import sys
 
-from council.app import CouncilApp, has_api_key, run_agent_for_output
-from council.config import MODEL
-from council.agents.factchecker import build_claim_structurer, build_factchecker, build_factcheck_toolset
+from council.agents.factchecker import (
+    build_claim_structurer,
+    build_factcheck_toolset,
+    build_factchecker,
+)
 from council.agents.moderator import build_moderator, make_guard_callback
 from council.agents.panelist import build_panelist
 from council.agents.synthesizer import build_synthesizer
+from council.app import CouncilApp, has_api_key, run_agent_for_output
+from council.config import MODEL
 from council.schemas.roster import Panelist
 
 

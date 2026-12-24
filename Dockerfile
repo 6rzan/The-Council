@@ -20,6 +20,10 @@ COPY pyproject.toml ./
 COPY src ./src
 RUN pip install -e . --no-deps
 
+# Never run the server as root.
+RUN useradd --create-home --uid 10001 council
+USER council
+
 ENV PORT=8080
 EXPOSE 8080
 
