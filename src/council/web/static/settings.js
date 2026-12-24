@@ -63,7 +63,7 @@ function selectTab(name) {
     const on = t.id === "tab-" + name;
     t.setAttribute("aria-selected", on);
     t.tabIndex = on ? 0 : -1;
-    $(t.getAttribute("aria-controls")).classList.toggle("hidden", !on);
+    document.getElementById(t.getAttribute("aria-controls")).classList.toggle("hidden", !on);
   });
 }
 function openSettings(tab = "model") {
