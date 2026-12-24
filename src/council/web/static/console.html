@@ -12,14 +12,14 @@
 <body>
 <header class="top">
   <a class="brand" href="/" title="Back to the home page"><img src="/static/favicon.svg" alt="">The Council</a>
-  <button id="chip" class="chip hidden" title="Change provider or model"><i></i><b id="chip-provider"></b><span id="chip-model"></span></button>
+  <button id="chip" class="chip" title="Change provider or model"><i></i><b id="chip-provider"></b><span id="chip-model"></span></button>
   <button id="new-session" class="btn" title="Forget earlier questions and start over">New session</button>
   <button id="open-settings" class="btn">Settings</button>
 </header>
 
 <div class="shell">
   <aside class="side">
-    <form id="bar" class="composer hidden">
+    <form id="bar" class="composer">
       <label for="q">Your question</label>
       <textarea id="q" rows="4" maxlength="2000" placeholder="Should a mid-size city ban gas leaf blowers by 2030?"></textarea>
       <p id="followup" class="followup hidden"></p>
@@ -35,7 +35,6 @@
       <p id="estimate" class="estimate"></p>
       <button id="ask" class="btn primary" type="submit">Convene the panel</button>
       <button id="stop" class="btn stop hidden" type="button">Stop this run</button>
-      <p id="run-hint" class="hint hidden"></p>
     </form>
     <section id="history-sec" class="history hidden">
       <h2>This session</h2>
@@ -44,17 +43,20 @@
   </aside>
 
   <main id="main">
-    <section id="getstarted" class="welcome hidden">
-      <h1>Connect a model to begin</h1>
-      <p>Choose a provider and paste your key. It stays in this server's memory and is never written to disk.</p>
-      <button id="getstarted-btn" class="btn primary">Connect a model</button>
-      <p class="hint">Google AI Studio offers a <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">free Gemini key</a>.
-        To look around without a key, stop the server and run <code>python scripts/demo.py</code>.</p>
+    <section id="getstarted" class="connect hidden" role="status">
+      <div><b id="connect-title"></b>
+        <p><span id="connect-text"></span> Google offers a <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">free Gemini key</a>.</p></div>
+      <button id="getstarted-btn" class="btn">Connect a model</button>
+      <button id="getstarted-close" class="dismiss" aria-label="Dismiss this notice">×</button>
     </section>
 
     <section id="idle" class="welcome hidden">
       <h1>What should the panel debate?</h1>
       <p>Questions with real trade-offs work best. Start with one of these, or write your own.</p>
+      <div id="sample" class="sample hidden">
+        <div><h2>See a full debate first</h2><p>The sample uses scripted text and live Wikipedia checks. It needs no key and costs nothing.</p></div>
+        <button id="run-sample" class="btn primary">Run the sample</button>
+      </div>
       <div id="examples" class="examples"></div>
     </section>
 

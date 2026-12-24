@@ -4,8 +4,9 @@
 const COLORS = ["var(--sky)", "var(--amber)", "var(--violet)", "var(--coral)"];
 const STAGES = ["recruit", "debate", "factcheck", "synth", "verdict"];
 const TERMINAL = new Set(["verdict", "refusal", "clarify", "error", "stopped"]);
+const SAMPLE = "Should a mid-size city ban gas leaf blowers by 2030?"; // council/sample.py debates this
 const EXAMPLES = [
-  "Should a mid-size city ban gas leaf blowers by 2030?",
+  SAMPLE,
   "Should public schools ban smartphones during the school day?",
   "Is a four-day work week realistic for small companies?",
   "Should governments fund new nuclear plants or more grid storage?",
@@ -16,10 +17,12 @@ let runs = [];         // every run in this session, oldest first
 let viewed = null;     // the run on screen
 let live = null;       // { run, source, timer } while a stream is open
 let focusName = null;  // panelist whose argument is highlighted
+let noticeClosed = false;
 
 const clock = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 const add = (id, html) => $(id).insertAdjacentHTML("beforeend", html);
 const eventsOf = (run, kind) => run.events.filter((e) => e.kind === kind).map((e) => e.d);
+const isVerdict = (run) => run.status === "verdict" && !run.sample; // the sample is never context
 const verdictOf = (run) => eventsOf(run, "verdict")[0];
 const rosterOf = (run) => {
   const fallback = eventsOf(run, "fallback")[0];
@@ -130,7 +133,8 @@ function renderStatus() {
   const states = { verdict: "Finished in", refusal: "Declined after", clarify: "Paused after", error: "Failed after", stopped: "Stopped after" };
   const elapsed = running ? Date.now() - run.started : run.elapsed;
   $("run-meta").textContent = `${running ? "Running" : states[run.status]} ${clock(elapsed)}` +
-    (run.model ? ` · ${run.model}` : "") + (run.followUp ? " · Follow-up" : "");
+    (run.sample ? " · Sample with scripted text and live Wikipedia checks" : run.model ? ` · ${run.model}` : "") +
+    (run.followUp ? " · Follow-up" : "");
   show("pending", running);
   if (running) $("pending").textContent = pendingText(run);
 }
@@ -154,8 +158,8 @@ function renderHistory() {
   show("history-sec", runs.length > 0);
   const label = { verdict: "Verdict", refusal: "Declined", clarify: "Unclear", error: "Failed", stopped: "Stopped" };
   $("history").innerHTML = runs.map((r, i) =>
-    `<li><button data-run="${i}"${r === viewed ? ' aria-current="true"' : ""}><span>${esc(r.question)}</span><em data-status="${esc(r.status)}">${label[r.status] || "Running"}</em></button></li>`).reverse().join("");
-  const prior = runs.filter((r) => r.status === "verdict").length;
+    `<li><button data-run="${i}"${r === viewed ? ' aria-current="true"' : ""}><span>${esc(r.question)}</span><em data-status="${esc(r.status)}">${r.sample && r.status === "verdict" ? "Sample" : label[r.status] || "Running"}</em></button></li>`).reverse().join("");
+  const prior = runs.filter(isVerdict).length;
   $("followup").textContent = `Builds on ${prior} earlier verdict${prior === 1 ? "" : "s"} from this session.`;
   show("followup", prior > 0);
 }
@@ -194,13 +198,13 @@ function setRunning(on) {
   $("q").readOnly = on;
   $("new-session").disabled = on;
 }
-function start(question) {
+function start(question, sample = false) {
   const run = {
-    question, rounds: Number(radio("rounds")), panel: Number(radio("panel")), events: [],
-    started: Date.now(), status: "running", followUp: runs.some((r) => r.status === "verdict"),
+    question, sample, rounds: sample ? 2 : Number(radio("rounds")), panel: Number(radio("panel")), events: [],
+    started: Date.now(), status: "running", followUp: !sample && runs.some(isVerdict),
   };
   runs.push(run);
-  const query = new URLSearchParams({ question, rounds: run.rounds, panel: run.panel, session_id: sessionId });
+  const query = new URLSearchParams({ question, rounds: run.rounds, panel: run.panel, session_id: sessionId, sample });
   const source = new EventSource(`/api/deliberate/stream?${query}`);
   live = { run, source, timer: setInterval(() => { if (viewed === run) renderStatus(); }, 1000) };
   Object.keys(RENDER).filter((k) => k !== "error" && k !== "stopped").forEach((kind) =>
@@ -215,9 +219,9 @@ function start(question) {
 function submit(event) {
   if (event) event.preventDefault();
   if (live) return;
-  if (!providersData.active) { openSettings(); return; }
   const q = $("q").value.trim();
   if (!q) { $("q").focus(); return; }
+  if (!providersData.active) { askForModel(); return; }
   start(q);
 }
 function newSession() {
@@ -226,7 +230,7 @@ function newSession() {
   viewed = null;
   $("q").value = "";
   renderHistory();
-  showHome();
+  onProviders(); // also restores the notice text
 }
 
 /* ---------------- export ---------------- */
@@ -235,6 +239,7 @@ function toMarkdown(run) {
   const list = (items, line) => items.length ? items.map((x) => `- ${line(x)}`).join("\n") : "None.";
   return [
     `# ${run.question}`,
+    ...(run.sample ? ["*Sample debate with scripted text.*"] : []),
     `**Recommendation (${v.confidence} confidence):** ${v.recommendation}`,
     `## Strongest arguments\n\n${list(v.positions || [], (p) => `**${p.label}:** ${p.strongest_argument}`)}`,
     `## Still disagrees\n\n${list(v.dissents || [], (d) => `**${d.panelist_name}:** ${d.objection}`)}`,
@@ -259,21 +264,28 @@ async function copyMarkdown() {
 
 /* ---------------- page state ---------------- */
 function showHome() {
-  const ready = Boolean(providersData.active);
   show("run", Boolean(viewed));
-  show("getstarted", !ready && !viewed && !providersData.configured_any);
-  show("idle", !viewed && (ready || providersData.configured_any));
+  show("idle", !viewed);
+  show("sample", !providersData.active);
+  show("getstarted", !providersData.active && !noticeClosed);
+}
+function setNotice(title, text) {
+  $("connect-title").textContent = title;
+  $("connect-text").textContent = text;
+}
+function askForModel() {
+  setNotice("Connect a model to debate your question", "Your question stays here while you do.");
+  noticeClosed = false;
+  showHome();
+  $("getstarted").scrollIntoView({ block: "center" });
+  $("getstarted-btn").focus();
 }
 function onProviders() {
   const active = providersData.active;
-  show("chip", Boolean(active));
-  if (active) {
-    $("chip-provider").textContent = providerName(active.provider);
-    $("chip-model").textContent = active.model;
-  }
-  show("bar", Boolean(active) || providersData.configured_any);
-  $("run-hint").textContent = "Open Settings and choose a model before you start.";
-  show("run-hint", !active);
+  $("chip").classList.toggle("off", !active);
+  $("chip-provider").textContent = active ? providerName(active.provider) : "No model connected";
+  $("chip-model").textContent = active ? active.model : "";
+  setNotice("No model is connected", "Connect one in Settings to debate your own questions.");
   showHome();
 }
 function updateEstimate() {
@@ -286,6 +298,8 @@ function wireConsole() {
   $("bar").addEventListener("change", updateEstimate);
   $("stop").onclick = () => { if (live) receive(live.run, "stopped", {}); };
   $("new-session").onclick = newSession;
+  $("run-sample").onclick = () => { if (!live) start(SAMPLE, true); };
+  $("getstarted-close").onclick = () => { noticeClosed = true; showHome(); };
   $("q").onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) submit(e); };
   $("examples").innerHTML = EXAMPLES.map((q) => `<button type="button">${esc(q)}</button>`).join("");
   $("examples").onclick = (e) => {
@@ -295,8 +309,8 @@ function wireConsole() {
   $("history").onclick = (e) => { const b = e.target.closest("[data-run]"); if (b) view(runs[b.dataset.run]); };
   $("panel-cards").onclick = (e) => { const b = e.target.closest(".pcard"); if (b) togglePanelist(b.dataset.name); };
   $("copy-md").onclick = copyMarkdown;
-  $("dl-md").onclick = () => download("council-verdict.md", "text/markdown", toMarkdown(viewed));
-  $("dl").onclick = () => download("council-verdict.json", "application/json", JSON.stringify(verdictOf(viewed), null, 2));
+  $("dl-md").onclick = () => download(`council-${viewed.sample ? "sample" : "verdict"}.md`, "text/markdown", toMarkdown(viewed));
+  $("dl").onclick = () => download(`council-${viewed.sample ? "sample" : "verdict"}.json`, "application/json", JSON.stringify(verdictOf(viewed), null, 2));
   document.addEventListener("providers", onProviders);
   document.addEventListener("keydown", (e) => {
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);

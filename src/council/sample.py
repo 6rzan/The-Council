@@ -1,25 +1,25 @@
-"""Try The Council without an API key: ``python scripts/demo.py [--port N]``.
+"""The built-in sample debate: try the Council without connecting a model.
 
-Only the language model is scripted. Everything else is the real application:
-the web UI, ADK orchestration, LiteLLM transport, guardrails, and the MCP
-fact-check server, which looks the claims up on Wikipedia live (offline, they
-degrade to "uncertain"). The debate text is canned, so every question gets the
-same leaf-blower debate, and the page's header chip reads "scripted-demo".
+Only the language model is scripted. Orchestration, guardrails, schemas, and the
+Wikipedia lookups are the real ones (offline, the claims degrade to "uncertain").
+The text is fixed, so the sample always debates ``QUESTION``.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import re
-import sys
-import threading
-import time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from collections.abc import AsyncIterator
+
+from google.adk.models import BaseLlm
+from google.adk.models.llm_request import LlmRequest
+from google.adk.models.llm_response import LlmResponse
+from google.genai import types
 
 from council import providers
-from council.__main__ import main
 
 QUESTION = "Should a mid-size city ban gas leaf blowers by 2030?"
-MODEL = "scripted-demo"
+ROUNDS = 2
 THINKING_S = 0.9  # pacing, so the stream is watchable
 
 PANEL = [
@@ -88,7 +88,7 @@ def _text(message: dict) -> str:
     return content
 
 
-def _reply(messages: list[dict]) -> dict:
+def reply(messages: list[dict]) -> dict:
     """Pick the canned assistant message for whichever agent is calling."""
     system = " ".join(_text(m) for m in messages if m["role"] in ("system", "developer"))
     last = _text(messages[-1])
@@ -129,41 +129,36 @@ def _reply(messages: list[dict]) -> dict:
     return {"content": "ok"}
 
 
-class _ScriptedModel(BaseHTTPRequestHandler):
-    """The one OpenAI-compatible endpoint the demo needs."""
-
-    def do_POST(self) -> None:
-        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        time.sleep(THINKING_S)
-        message = {"role": "assistant", **_reply(body["messages"])}
-        reason = "tool_calls" if message.get("tool_calls") else "stop"
-        data = json.dumps({
-            "id": "demo", "object": "chat.completion", "created": 0, "model": MODEL,
-            "choices": [{"index": 0, "message": message, "finish_reason": reason}],
-            "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
-        }).encode()
-        try:
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(data)))
-            self.end_headers()
-            self.wfile.write(data)
-        except ConnectionError:
-            pass  # the run was stopped, so nobody is waiting for this reply
-
-    def log_message(self, *args) -> None:
-        pass
+def _messages(request: LlmRequest) -> list[dict]:
+    """The request in the chat-message shape that ``reply`` reads."""
+    instruction = request.config.system_instruction if request.config else ""
+    messages = [{"role": "system", "content": instruction if isinstance(instruction, str) else ""}]
+    for content in request.contents:
+        for part in content.parts or []:
+            if part.function_response:
+                messages.append({"role": "tool", "content": json.dumps(part.function_response.response, default=str)})
+            elif part.text:
+                messages.append({"role": content.role or "user", "content": part.text})
+    return messages
 
 
-def start_scripted_model() -> None:
-    """Serve the scripted model on a free local port and make it the active provider."""
-    server = ThreadingHTTPServer(("127.0.0.1", 0), _ScriptedModel)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    providers.set_active(providers.build_config(
-        "custom", MODEL, "demo", f"http://127.0.0.1:{server.server_port}/v1"))
+class SampleLlm(BaseLlm):
+    """Plays every role in the sample debate."""
+
+    async def generate_content_async(
+        self, llm_request: LlmRequest, stream: bool = False
+    ) -> AsyncIterator[LlmResponse]:
+        await asyncio.sleep(THINKING_S)
+        answer = reply(_messages(llm_request))
+        if calls := answer.get("tool_calls"):
+            parts = [types.Part.from_function_call(
+                name=c["function"]["name"], args=json.loads(c["function"]["arguments"])) for c in calls]
+        else:
+            parts = [types.Part(text=answer["content"])]
+        yield LlmResponse(content=types.Content(role="model", parts=parts))
 
 
-if __name__ == "__main__":
-    start_scripted_model()
-    print(f"Demo mode: scripted model, live Wikipedia fact-checks. Try: {QUESTION}")
-    raise SystemExit(main(sys.argv[1:]))
+def models() -> dict[str, BaseLlm]:
+    """The per-role model map for a sample run."""
+    llm = SampleLlm(model="sample")
+    return {role: llm for role in providers.ROLES}

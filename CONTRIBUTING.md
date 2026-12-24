@@ -23,7 +23,8 @@ ruff check .
 ```
 
 - Tests run offline. Add one for every behavior you change.
-- To see a change in the browser without an API key, run `python scripts/demo.py`.
+- To see a change in the browser without an API key, run `council` and choose
+  **Run the sample**.
 - Keep source files under 500 lines.
 - Leave `specs/` as it is. It records how the project was designed.
 - Never commit a key. If you do, revoke it at the provider first, then tell us.

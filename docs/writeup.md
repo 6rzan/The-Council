@@ -4,7 +4,7 @@
 *Agents for Business*). **Status:** feature-complete — 001 core deliberation
 engine + 002 multi-provider choice & live web UI; offline suite green; live path verified component-by-component against the real Gemini API.
 
-**Demo:** run `python scripts/demo.py` (no API key), or see the recording in the
+**Demo:** run `council` and choose **Run the sample** (no API key), or see the recording in the
 [README](../README.md).
 
 ## The problem
