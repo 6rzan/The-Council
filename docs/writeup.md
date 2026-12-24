@@ -2,10 +2,10 @@
 
 **Track:** Freestyle (flagship demo questions flex toward *Agents for Good* /
 *Agents for Business*). **Status:** feature-complete — 001 core deliberation
-engine + 002 multi-provider choice & live web UI; offline suite green (79
-tests); live path verified component-by-component against the real Gemini API.
+engine + 002 multi-provider choice & live web UI; offline suite green; live path verified component-by-component against the real Gemini API.
 
-**Demo video:** _PASTE THE PUBLIC VIDEO URL HERE before submitting (T048)._
+**Demo:** run `python scripts/demo.py` (no API key), or see the recording in the
+[README](../README.md).
 
 ## The problem
 
@@ -51,7 +51,7 @@ drawer (FR-008).
 | Course concept | Where demonstrated |
 |---|---|
 | **Multi-agent orchestration** | Moderator + Panelist + Fact-Checker + Synthesizer, driven by the bounded deliberation loop over a shared ADK session (`orchestration/deliberation.py`). |
-| **Tools & MCP interoperability** | A local stdio **MCP server** (`tools/factcheck_mcp/server.py`, FastMCP) exposes two tools (`search_wikipedia`, `get_summary`); the Fact-Checker consumes them via ADK `MCPToolset`. A genuine MCP integration, not an in-process function tool (research R2). |
+| **Tools & MCP interoperability** | A local stdio **MCP server** (`tools/factcheck_mcp/server.py`, FastMCP) exposes two tools (`search_encyclopedia`, `get_article_summary`); the Fact-Checker consumes them via ADK `MCPToolset`. A genuine MCP integration, not an in-process function tool (research R2). |
 | **Agent-to-agent communication** | Panelists rebut each other across rounds over the shared transcript; `references_prior` is the explicit A2A signal, surfaced visually. |
 | **Context engineering (sessions/memory)** | `InMemorySessionService` holds transcript, roster, claims, and prior questions/verdicts; US2 follow-ups thread prior-verdict context into the Moderator and Synthesizer prompts so a follow-up builds on earlier deliberation (FR-011). Verified by E2E asserting the prior-context block reached the agents' recorded `_calls`. |
 | **Guardrails & security** | ADK callbacks (`before_agent_callback`) validate input, refuse regulated/unsafe/injection requests, and treat all input + tool output as untrusted; `strike_unsupported` guards claims; secrets via `.env` only (FR-006, Principle IV). |
@@ -80,7 +80,7 @@ drawer (FR-008).
   safe get-started state (feature 002) and UI-entered keys stay in memory only. A `scripts/secret-scan.sh` gate
   (pre-commit hook + GitHub Actions) fails if a real `.env` or an
   `AIza…`/`GOOGLE_API_KEY=` value is staged/committed; `.env` and `.claude/` are
-  gitignored. Gate verified clean: 0 secrets in 99 tracked files.
+  gitignored.
 - **No persistence beyond session**: all deliberation state is in-memory
   (`InMemorySessionService`); nothing is written to disk (FR-012, Principle VII).
 - **Localhost only**: the server binds `127.0.0.1`.
@@ -112,7 +112,6 @@ The full live path was verified component-by-component against the real Gemini
 API (before the free-tier **daily** quota of ~20 requests for
 `gemini-2.5-flash` was exhausted by debugging runs):
 
-- ✅ Missing-key launcher path exits code 3 with a friendly message.
 - ✅ Live Moderator recruit returned a valid 4-panelist `PanelRoster` with a
   challenger.
 - ✅ Live debate streamed 8 turns; rebuttals flagged `references_prior`.
@@ -148,10 +147,10 @@ API (before the free-tier **daily** quota of ~20 requests for
 
 ```bash
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements.txt && pip install -e . --no-deps
+pip install -e ".[dev]"
 cp config/.env.example .env   # then set GOOGLE_API_KEY=<your free AI Studio key>
 council                       # opens http://127.0.0.1:8400
-pytest                        # 79 tests, fully offline & free
+pytest                        # fully offline & free
 ```
 
 See [README.md](../README.md) for the full quickstart, architecture, per-agent

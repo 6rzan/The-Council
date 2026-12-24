@@ -1,4 +1,4 @@
-# Deploying The Council (T046 — P3 deployment bonus)
+# Deploying The Council
 
 The FastAPI web app is a single container. Locally it binds `127.0.0.1` and
 auto-opens a browser; in a container it binds `0.0.0.0:$PORT` (Cloud Run
@@ -55,8 +55,12 @@ gcloud run deploy council \
   --min-instances=0 --max-instances=3 \
   --set-secrets=GOOGLE_API_KEY=council-google-api-key:latest \
   --set-env-vars=GOOGLE_GENAI_USE_VERTEXAI=FALSE \
-  --no-allow-unauthenticated   # require auth, or remove this flag for a public demo URL
+  --no-allow-unauthenticated
 ```
+
+> **Keep authentication on.** The app has no user accounts, and its provider settings
+> are shared by everyone who can reach it. On a public URL, any visitor could spend your
+> quota or replace the active key. See [SECURITY.md](../SECURITY.md).
 
 `--min-instances=0` scales to zero (free-ish idle); the in-memory
 `InMemorySessionService` means session state does NOT survive a cold start
@@ -67,10 +71,11 @@ deployment this is fine; each page load starts a fresh council.
 
 ```bash
 URL=$(gcloud run services describe council --region=$REGION --format='value(status.url)')
-curl -s $URL/healthz        # {"ok":true}
+curl -s -H "Authorization: Bearer $(gcloud auth print-identity-token)" $URL/healthz   # {"ok":true}
 ```
 
-Open the URL in a browser and ask a question — the SSE stream works on Cloud Run
+To use it in a browser, run `gcloud run services proxy council --region=$REGION` and
+open the local address it prints. Then ask a question — the SSE stream works on Cloud Run
 (HTTP/1.1 chunked transfer).
 
 ## Notes & limits

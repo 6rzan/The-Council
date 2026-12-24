@@ -10,8 +10,8 @@ team via `Co-Authored-By:` trailers so all members appear on GitHub's
 contributor list.
 
 - The single source of truth is **`.github/COAUTHORS`** — one `Full Name <email>`
-  per line (comments start with `#`). Currently: Tahaf, Esam Alareqi, Kamila
-  Ayub Khan, Ahmad Hemedany.
+  per line (comments start with `#`). Currently: Taha Fahd, ESAM Al-AREQi,
+  Kamil Ayub Khan, Ahmad Hemedany.
 - When you create a commit, append a `Co-Authored-By:` trailer for **every**
   entry in `.github/COAUTHORS` **except** the commit's own author and anyone
   already credited in the message.
