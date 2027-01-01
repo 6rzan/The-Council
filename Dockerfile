@@ -3,7 +3,7 @@
 # launcher's local-only 127.0.0.1 binding is overridden to 0.0.0.0:$PORT for
 # Cloud Run). GOOGLE_API_KEY is supplied at runtime as an env/secret, never
 # baked into the image (.dockerignore excludes .env).
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
